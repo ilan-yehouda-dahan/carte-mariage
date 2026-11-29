@@ -88,7 +88,6 @@
                 recipient.hidden = false;
             });
             document.getElementById('envelope-addressee').hidden = false;
-            document.querySelector('.cover-invite').textContent = 'C’est avec une immense joie et une profonde gratitude envers Hachem que nous vous invitons à partager ces moments précieux à nos côtés.';
             window.currentInvitation = { id: inviteId, events: events };
             status.hidden = hasEvents;
             if (!hasEvents) status.textContent = 'Bonjour ' + guest.nom + '. Aucun événement n’est associé à votre invitation pour le moment. Contactez Eden ou Ilan.';

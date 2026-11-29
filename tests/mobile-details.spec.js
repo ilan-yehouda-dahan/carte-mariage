@@ -6,6 +6,8 @@ for(const width of [320,390,430]) {
   await expect(page.locator('body')).toHaveClass(/invitation-ready/);
   await page.locator('#btn_skip').click();
   await expect(page.locator('#invitation-greeting')).toHaveCount(0);
+  await expect(page.locator('.cover-invite br')).toHaveCount(2);
+  expect(await page.locator('.cover-invite').evaluate(el=>getComputedStyle(el).fontFamily)).toContain('Cormorant Garamond');
   await expect(page.locator('.footer-quote')).toHaveAttribute('dir','rtl');
   await expect(page.locator('.footer-quote')).toContainText('קוֹל');
   const fonts=await page.evaluate(()=>['.fp-parents','.fp-announcement','#houppa .when'].map(s=>getComputedStyle(document.querySelector(s)).fontSize));
@@ -16,7 +18,7 @@ for(const width of [320,390,430]) {
   await expect(page.locator('#shabbat .note br')).toHaveCount(2);
   await expect(page.locator('#rsvp-mairie .rsvp-event-title br')).toHaveCount(1);
   await expect(page.locator('#rsvp-mairie .rsvp-event-date')).toHaveText('11 février à 13 h 30');
-  const memory=await page.locator('.fp-memory').innerText();expect(memory.indexOf('CHICHA')).toBeLessThan(memory.indexOf('CHICHE'));expect(memory.indexOf('CHICHE')).toBeLessThan(memory.indexOf('Sitbon'));
+  const memory=await page.locator('.fp-memory').innerText();expect(memory.indexOf('CHICHA')).toBeLessThan(memory.indexOf('CHICHE'));expect(memory.indexOf('CHICHE')).toBeLessThan(memory.indexOf('SITBON'));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  });
 }
