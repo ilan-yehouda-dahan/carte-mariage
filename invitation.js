@@ -78,7 +78,6 @@
             document.querySelector('.cover-enter').hidden = !hasEvents;
             document.getElementById('nom').value = guest.nom;
             document.getElementById('nom').readOnly = true;
-            document.getElementById('invitation-greeting').textContent = 'Ces moments, nous souhaitons les partager avec vous.';
             [
                 ['envelope-recipient', presentationName(guest.nom)],
                 ['card-recipient', 'Pour ' + presentationName(guest.nom)],
