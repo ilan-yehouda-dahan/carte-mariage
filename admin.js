@@ -75,6 +75,22 @@
             }
             addAction('Lien / WhatsApp', false);
             if (unanswered(guest).length) addAction('Préparer une relance', true);
+            if (!guest.hasResponse && !Object.values(guest.answers || {}).some(Boolean)) {
+                var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'share-button'; remove.textContent = 'Supprimer';
+                remove.addEventListener('click', async function () {
+                    if (!window.confirm('Supprimer l’invitation de ' + guest.nom + ' ? Son lien ne sera plus utilisable.')) return;
+                    remove.disabled = true;
+                    try {
+                        await window.sheetApi.remove(family,key,guest.id);
+                        document.getElementById('result').hidden = true;
+                        await refresh();
+                    } catch (error) {
+                        document.getElementById('dashboard-status').textContent = error.message === 'already_answered' ? 'Cet invité a déjà répondu. Son invitation ne peut pas être supprimée.' : 'Suppression non confirmée. Actualisez la liste avant de réessayer.';
+                        remove.disabled = false;
+                    }
+                });
+                actions.appendChild(remove);
+            }
             td(row, '').appendChild(actions); list.appendChild(row);
         });
         document.getElementById('filter-status').textContent = guests.length + ' foyer(s) affiché(s) sur ' + snapshot.guests.length + '. Sans réponse : au moins un événement reste en attente. Les effectifs et le CSV restent complets.';

@@ -68,6 +68,13 @@
     async function previewAdmin(payload) {
         if (!['dahan', 'chiche'].includes(payload.family)) throw new Error('unauthorized');
         var saved = JSON.parse(localStorage.getItem('wedding-preview-guests') || '{}');
+        if (payload.action === 'delete') {
+            var target = saved[payload.id];
+            if (!target || target.family !== payload.family) throw new Error('forbidden');
+            if (target.hasResponse || Object.values(target.answers || {}).some(Boolean)) throw new Error('already_answered');
+            delete saved[payload.id]; localStorage.setItem('wedding-preview-guests',JSON.stringify(saved));
+            return {ok:true};
+        }
         if (payload.action === 'create') {
             if (Object.hasOwn(saved, payload.id) && saved[payload.id].family !== payload.family) throw new Error('forbidden');
             var guest = publicGuest(payload);
@@ -107,6 +114,7 @@
             });
         },
         dashboard: function (family, adminKey) { return adminRequest({ action: 'dashboard', family: family, adminKey: adminKey }); },
+        remove: function (family,adminKey,id) { return adminRequest({action:'delete',family:family,adminKey:adminKey,id:id}); },
         create: async function (payload) {
             var result = await adminRequest(payload);
             return result.guest;

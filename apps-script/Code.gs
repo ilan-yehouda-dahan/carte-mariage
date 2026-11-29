@@ -26,6 +26,7 @@ function guest_(id, sourceRows) {
   if (!matches.length) throw new Error('not_found');
   if (matches.length > 1) throw new Error('duplicate_guest_id');
   var row = matches[0];
+  if (normalize_(row[headers.indexOf('supprimée')]) === 'oui') throw new Error('not_found');
   var guest = { id: id, nom: String(row[columns[1]] || '').trim() };
   if (!guest.nom) throw new Error('missing_guest_name');
   EVENTS.forEach(function (name, index) {
@@ -120,8 +121,8 @@ function doPost(e) {
     if (!body || body.length > 12000) throw new Error('invalid_payload');
     var payload = JSON.parse(body);
     if (!payload || typeof payload !== 'object') throw new Error('invalid_payload');
-    if (payload.action === 'create' || payload.action === 'dashboard') {
-      var result = payload.action === 'create' ? createGuest_(payload) : dashboard_(payload);
+    if (payload.action === 'create' || payload.action === 'dashboard' || payload.action === 'delete') {
+      var result = payload.action === 'create' ? createGuest_(payload) : payload.action === 'delete' ? deleteGuest_(payload) : dashboard_(payload);
       return adminOutput_(result, payload);
     }
     if (!validRequest_(payload.requestId)) throw new Error('invalid_request_id');
@@ -135,6 +136,7 @@ function doPost(e) {
     });
     lock.waitLock(10000);
     locked = true;
+    guest_(id); // Revérifier sous verrou : l’invitation peut avoir été supprimée pendant l’envoi.
     var book = spreadsheet_();
     var sheet = book.getSheetByName('Réponses') || book.insertSheet('Réponses');
     if (!sheet.getLastRow()) sheet.appendRow(RESPONSE_HEADERS);
@@ -255,9 +257,9 @@ function dashboard_(payload) {
   var familyColumn = headers.indexOf('famille');
   var idColumn = headers.indexOf('id');
   if (familyColumn < 0 || idColumn < 0) throw new Error('missing_family_column');
-  var guests = rows.slice(1).filter(function (row) { return normalize_(row[familyColumn]) === family; }).map(function (row) {
+  var guests = rows.slice(1).filter(function (row) { return normalize_(row[familyColumn]) === family && normalize_(row[headers.indexOf('supprimée')]) !== 'oui'; }).map(function (row) {
     var guest = guest_(normalize_(row[idColumn]), rows);
-    guest.answers = {};
+    guest.answers = {}; guest.hasResponse = false;
     return guest;
   });
   var byId = Object.create(null);
@@ -271,6 +273,9 @@ function dashboard_(payload) {
     var tracked = responseHeaders[6] === RESPONSE_HEADERS[6] && responseHeaders[7] === RESPONSE_HEADERS[7];
     var latest = Object.create(null);
     responses.slice(1).forEach(function (row) {
+      guests.forEach(function (guest) {
+        if ((tracked && normalize_(row[6]) === guest.id) || ((!tracked || !row[6]) && normalize_(row[1]) === normalize_(guest.nom))) guest.hasResponse = true;
+      });
       if (!tracked || !row[6]) { legacy = true; return; }
       var guest = byId[normalize_(row[6])];
       if (!guest) return;
@@ -345,4 +350,39 @@ function afficherLiensPrives() {
     '<label for="chiche"><strong>Famille Chiche</strong></label><textarea id="chiche" readonly style="width:100%;height:70px;margin:8px 0">' + links.chiche + '</textarea>' +
     '<p>Copiez chaque lien en entier. Les invités reçoivent uniquement leur lien d’invitation, jamais ces accès de gestion.</p></body></html>';
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(650).setHeight(440), 'Vos deux liens privés');
+}
+
+
+// Désactivation récupérable : conserver la ligne pour éviter toute perte de données.
+function deleteGuest_(payload) {
+  var family = authorize_(payload);
+  var id = normalize_(payload.id);
+  if (!id || id.length > 200) throw new Error('invalid_id');
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var book = spreadsheet_(), sheet = book.getSheetByName('Invités');
+    if (!sheet) throw new Error('not_found');
+    var rows = sheet.getDataRange().getValues(), headers = rows[0].map(normalize_);
+    var idCol = headers.indexOf('id'), familyCol = headers.indexOf('famille');
+    if (idCol < 0 || familyCol < 0) throw new Error('missing_family_column');
+    var matches = [];
+    rows.slice(1).forEach(function(row,i) { if (normalize_(row[idCol]) === id) matches.push(i+1); });
+    if (matches.length !== 1) throw new Error(matches.length ? 'duplicate_guest_id' : 'not_found');
+    var index = matches[0], row = rows[index];
+    if (normalize_(row[familyCol]) !== family) throw new Error('forbidden');
+    var responses = book.getSheetByName('Réponses');
+    if (responses && responses.getLastRow() > 1) {
+      var data = responses.getDataRange().getValues();
+      var responseIdCol = data[0].indexOf('ID invité'), nameCol = data[0].indexOf('Nom');
+      if (data.slice(1).some(function(response) {
+        var responseId = responseIdCol < 0 ? '' : normalize_(response[responseIdCol]);
+        return responseId === id || (!responseId && nameCol >= 0 && normalize_(response[nameCol]) === normalize_(row[headers.indexOf('nom')]));
+      })) throw new Error('already_answered');
+    }
+    var deletedCol = headers.indexOf('supprimée');
+    if (deletedCol < 0) { deletedCol = headers.length; sheet.getRange(1,deletedCol+1,1,1).setValues([['Supprimée']]); }
+    sheet.getRange(index+1,deletedCol+1,1,1).setValues([['oui']]);
+    SpreadsheetApp.flush();
+    return {ok:true};
+  } finally { lock.releaseLock(); }
 }

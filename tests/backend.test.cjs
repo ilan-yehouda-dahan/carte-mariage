@@ -245,3 +245,22 @@ test('soiree-only invitation hides houppa and ignores forged houppa attendance',
     assert.equal(api.post({invite:requestId,requestId:'00000000-0000-4000-8000-000000000083',events:{houppa:{presence:'oui',personnes:99},soiree:{presence:'non'}},message:''}).ok,true);
     assert.equal(api.tables['Réponses'].at(-1)[3],'Masqué');
 });
+
+test('deletion is family-scoped, recoverable, idempotent and invalidates links and RSVP',()=>{
+ const api=backend(),p={action:'delete',family:'dahan',adminKey:'a'.repeat(40),id:'elie-chicha'};
+ assert.equal(api.post({...p,family:'chiche',adminKey:'b'.repeat(40)}).error,'forbidden');
+ assert.equal(api.post(p).ok,true);assert.equal(api.post(p).ok,true);
+ assert.equal(api.tables['Invités'].length,3);
+ assert.equal(api.get({id:p.id}).error,'not_found');assert.equal(api.post(answer()).error,'not_found');
+ const dashboard=api.post({action:'dashboard',family:'dahan',adminKey:p.adminKey});
+ assert.equal(dashboard.guests.length,0);assert.equal(dashboard.totals.houppa.invited,0);
+});
+test('deletion refuses any answer including decline, partial and legacy names',()=>{
+ for(const variant of ['decline','partial','legacy']){
+  const api=backend();
+  if(variant==='decline') assert.equal(api.post({...answer(),events:{houppa:{presence:'non'},soiree:{presence:'non'}}}).ok,true);
+  else api.tables['Réponses']=[['Date','Nom','Mairie','Houppa','Shabbat','Message','ID invité','ID envoi'],[new Date(),'=Nom','','','','',variant==='legacy'?'':'elie-chicha','']];
+  assert.equal(api.post({action:'delete',family:'dahan',adminKey:'a'.repeat(40),id:'elie-chicha'}).error,'already_answered');
+  assert.equal(api.get({id:'elie-chicha'}).houppa,true);
+ }
+});

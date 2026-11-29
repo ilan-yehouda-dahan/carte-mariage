@@ -279,3 +279,20 @@ for (const family of ['dahan','chiche']) {
         await expect(page.locator('#whatsapp-message')).toHaveValue(/le jeudi 18 février 2027 à Paris/);
     });
 }
+
+test('delete requires confirmation and is refused when a reply arrives after loading',async({page,context})=>{
+ const api=backend();await wire(context,api);await login(page,'dahan');
+ const remove=page.getByRole('button',{name:'Supprimer',exact:true});await expect(remove).toHaveCount(1);
+ page.once('dialog',d=>d.dismiss());await remove.click();await expect(remove).toHaveCount(1);
+ expect(api.post({invite:'elie-chicha',requestId:'00000000-0000-4000-8000-000000000097',events:{houppa:{presence:'non'},soiree:{presence:'non'}},message:''}).ok).toBe(true);
+ page.once('dialog',d=>d.accept());await remove.click();await expect(page.locator('#dashboard-status')).toContainText('déjà répondu');
+ await page.locator('#refresh').click();await expect(remove).toHaveCount(0);
+});
+test('delete removes only an unanswered invitation from Sheets-backed management and totals',async({page,context})=>{
+ const api=backend();await wire(context,api);await login(page,'dahan');
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Supprimer',exact:true}).click();
+ await expect(page.locator('#guest-list tr')).toHaveCount(0);
+ await expect(page.locator('#totals tr').filter({hasText:'Houppa'}).locator('td')).toHaveText(['Houppa','0','0','0','0']);
+ expect(api.get({id:'elie-chicha'}).error).toBe('not_found');
+ await login(page,'chiche');await expect(page.locator('#guest-list tr')).toHaveCount(1);
+});

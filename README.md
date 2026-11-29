@@ -211,3 +211,15 @@ Dans `Réponses`, la colonne `Soirée` est ajoutée à la fin lors de la premiè
 réponse. Les huit anciennes colonnes ne sont pas décalées ; message et IDs
 restent aux mêmes positions. Les anciennes réponses groupées sont comptées pour
 les deux événements tant qu’aucune nouvelle réponse ne les remplace.
+
+## Suppression des invitations sans réponse
+
+Le bouton « Supprimer » est disponible uniquement en l’absence de toute réponse,
+y compris un refus. Après confirmation, le serveur vérifie à nouveau la famille
+et les réponses sous verrou. Les réponses anciennes sans ID portant le même nom
+bloquent aussi la suppression par précaution.
+
+L’invitation est désactivée par `Supprimée = oui` dans l’onglet `Invités` : elle
+disparaît de la gestion et des effectifs, et son lien ne permet plus de répondre.
+La ligne reste conservée. Pour restaurer une suppression accidentelle, effacer
+la valeur de la colonne `Supprimée`, puis actualiser l’espace famille.
