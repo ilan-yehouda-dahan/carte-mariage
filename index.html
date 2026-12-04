@@ -929,6 +929,22 @@
         .event-photo-wrap:hover img{
             transform: scale(1.03);
         }
+        .hotel-stay{margin-top:32px;padding-top:28px;border-top:1px solid var(--gold-soft);text-align:center;}
+        .hotel-eyebrow{font:500 10px/1.6 'Jost',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-deep);margin:0 0 10px;}
+        .hotel-stay h4{font:500 clamp(26px,6vw,34px)/1.2 'Cormorant Garamond',serif;color:var(--ink);margin:0 0 16px;}
+        .hotel-intro,.hotel-distance,.hotel-book-early{font:500 italic 20px/1.5 'Cormorant Garamond',serif;color:var(--ink-soft);margin:14px 0;}
+        .hotel-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0;border-block:1px solid var(--gold-soft);color:var(--ink);text-decoration:none;text-align:left;font:600 23px/1.35 'Cormorant Garamond',serif;}
+        .hotel-link small{display:block;font:400 12px/1.6 'Jost',sans-serif;color:var(--ink-soft);margin-top:6px;}
+        .hotel-stars{display:inline-block;font-size:12px;color:var(--gold-deep);letter-spacing:.08em;}
+        .hotel-promo{padding:22px 16px;margin:22px 0;border:1px solid var(--gold-soft);border-radius:18px;background:rgba(255,255,255,.55);}
+        .hotel-discount{font:600 28px/1.2 'Cormorant Garamond',serif;color:var(--gold-deep);margin:0 0 14px;}
+        .hotel-code-label{font:400 12px/1.4 'Jost',sans-serif;color:var(--ink-soft);margin:0 0 8px;}
+        #hotel-promo-copy{max-width:100%;min-height:48px;padding:10px 12px;border:1px dashed var(--gold);border-radius:8px;background:transparent;color:var(--gold-deep);font:600 clamp(22px,6vw,28px)/1.2 'Cormorant Garamond',serif;letter-spacing:.08em;cursor:pointer;}
+        .hotel-code-help,#hotel-copy-status{font:400 12px/1.6 'Jost',sans-serif;color:var(--ink-soft);margin:12px 0 0;}
+        #hotel-copy-status:empty{display:none;}
+        .hotel-link:focus-visible,#hotel-promo-copy:focus-visible{outline:2px solid var(--gold);outline-offset:4px;}
+        .hotel-book-early{color:var(--ink);}
+        @media(max-width:480px){.hotel-actions{flex-direction:column;}.hotel-actions .btn{width:100%;justify-content:center;}}
         /* Faire-part / Houppa & Soirée */
         .event.faire-part{flex-direction:column;text-align:center;padding:0;border:none;background:transparent;box-shadow:none;}
         .fp-frame{
@@ -1352,6 +1368,25 @@
                                 Ajouter au calendrier
                             </button>
                         </div>
+                        <aside class="hotel-stay" id="chabbat-hotel" aria-labelledby="hotel-title" hidden>
+                            <p class="hotel-eyebrow">Votre séjour pour le Chabbat</p>
+                            <h4 id="hotel-title">Un hôtel pour vous retrouver</h4>
+                            <p class="hotel-intro">Pour prolonger ces beaux moments à nos côtés, nous avons négocié un tarif privilégié pour votre séjour.</p>
+                            <a class="hotel-link" href="https://www.hotel-paris-neuilly.com/" target="_blank" rel="noopener noreferrer"><span>Hôtel Paris Neuilly <span class="hotel-stars" aria-label="4 étoiles">★★★★</span><small>1 avenue de Madrid · 92200 Neuilly-sur-Seine</small></span><span aria-hidden="true">↗</span></a>
+                            <p class="hotel-distance">À environ <strong>10 minutes à pied</strong> de la synagogue Ancelle.</p>
+                            <div class="hotel-promo">
+                                <p class="hotel-discount">15 % de réduction</p>
+                                <p class="hotel-code-label">Votre code privilégié</p>
+                                <button type="button" id="hotel-promo-copy" aria-label="Copier le code promo EDEN&ILAN">EDEN&amp;ILAN</button>
+                                <p class="hotel-code-help">Touchez le code pour le copier, puis renseignez-le lors de votre réservation.</p>
+                                <p id="hotel-copy-status" role="status" aria-live="polite"></p>
+                            </div>
+                            <p class="hotel-book-early">Pensez à réserver rapidement pour profiter du tarif négocié et des disponibilités de l’hôtel.</p>
+                            <div class="actions hotel-actions">
+                                <a class="btn" href="https://www.hotel-paris-neuilly.com/" target="_blank" rel="noopener noreferrer">Réserver à l’hôtel ↗</a>
+                                <a class="btn" href="https://www.google.com/maps/dir/?api=1&amp;origin=H%C3%B4tel+Paris+Neuilly,+1+avenue+de+Madrid,+92200+Neuilly-sur-Seine&amp;destination=Synagogue+Ancelle,+12+rue+Ancelle,+92200+Neuilly-sur-Seine&amp;travelmode=walking" target="_blank" rel="noopener noreferrer">Itinéraire à pied</a>
+                            </div>
+                        </aside>
                     </div>
                 </div>
             </div>
@@ -1474,7 +1509,7 @@
 <div class="music-control"><button id="music-toggle" type="button" aria-controls="wedding-music" aria-label="Écouter la musique" aria-pressed="false">♫ Musique</button><p id="music-status" role="status"></p></div>
 <script src="music.js?v=20261016-1"></script>
 <script src="sheet-api.js?v=20261125-1"></script>
-<script src="invitation.js?v=20261129-2"></script>
+<script src="invitation.js?v=20261204-1"></script>
 <script>
     // 1. Enveloppe
     (function() {
@@ -1815,6 +1850,7 @@
     })();
 
 </script>
+<script src="hotel.js?v=20261204-1"></script>
 <script src="rsvp.js?v=20261125-1"></script>
 </body>
 </html>

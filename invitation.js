@@ -72,6 +72,7 @@
             document.getElementById('houppa-calendar').hidden = !events.houppa;
             document.getElementById('soiree-calendar-wrap').hidden = !events.soiree;
             document.getElementById('wedding-kicker').textContent = events.houppa && events.soiree ? 'Cérémonie religieuse & soirée' : events.houppa ? 'Cérémonie religieuse' : 'Soirée';
+            document.getElementById('chabbat-hotel').hidden = !events.shabbat;
             var hasEvents = eventNames.some(function (name) { return events[name]; });
             document.getElementById('programme').hidden = !hasEvents;
             document.getElementById('reponse').hidden = !hasEvents;
