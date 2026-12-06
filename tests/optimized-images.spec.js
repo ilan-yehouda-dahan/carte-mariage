@@ -14,7 +14,7 @@ for(const width of [320,390,1280]){
    expect(await photo.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
   }
   await expect(page.locator('.fp-announcement br')).toHaveCount(2);
-  await expect(page.locator('.fp-tsniout br')).toHaveCount(2);
+  await expect(page.locator('.fp-tsniout br')).toHaveCount(3);
   await expect(page.locator('.hotel-intro br')).toHaveCount(2);
   await expect(page.locator('.hotel-distance')).toHaveCount(0);
   await expect(page.locator('.hotel-book-early br')).toHaveCount(2);
