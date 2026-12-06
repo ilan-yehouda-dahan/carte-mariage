@@ -6,7 +6,7 @@ for(const width of [320,390,1280]){
   await page.goto('/?preview=1&invite=gabriel-arzoin');
   await expect(page.locator('body')).toHaveClass(/invitation-ready/);await page.locator('#btn_skip').click();
   const hotel=page.locator('#chabbat-hotel');await expect(hotel).toBeVisible();
-  await expect(hotel).toContainText('15 % de réduction');await expect(hotel).toContainText('10 minutes à pied');
+  await expect(hotel).toContainText('15 % de réduction');await expect(hotel).not.toContainText('10 minutes à pied');await expect(hotel).toContainText('tarif préférentiel');
   await expect(hotel).toContainText('réserver rapidement');
   await expect(hotel.locator('a').filter({hasText:'Réserver'})).toHaveAttribute('href','https://www.hotel-paris-neuilly.com/');
   await expect(hotel.locator('a').filter({hasText:'Itinéraire'})).toHaveAttribute('href',/travelmode=walking/);
