@@ -20,7 +20,8 @@
     function message(guest, url) {
         var mairieOnly = guest.mairie && !guest.houppa && !guest.soiree && !guest.shabbat;
         var date = mairieOnly ? '11 février 2027' : '18 février 2027';
-        return 'Chère famille, chers amis,\n\nC’est le cœur rempli de joie et de gratitude envers Hachem que nous vous annonçons notre mariage, qui aura lieu בע״ה le jeudi ' + date + ' à Paris 💍\n\nVous trouverez le programme des festivités dans notre faire-part. Merci de nous confirmer votre présence dès que possible via le lien ci-dessous 👇🏼\n\n' + url + '\n\nEden & Ilan 🤍' + (window.localPreview ? '\n\n[Aperçu local : ce lien fonctionne uniquement dans ce navigateur sur cet ordinateur.]' : '');
+        var recipient = guest.nom.trim().replace(/(^|[\s’'\-])(\p{L})/gu, function (_, separator, letter) { return separator + letter.toLocaleUpperCase('fr'); });
+        return 'Cher ' + recipient + ',\n\nC’est le cœur rempli de joie et de gratitude envers Hachem que nous vous annonçons notre mariage, qui aura lieu בע״ה le jeudi ' + date + ' à Paris 💍\n\nVous trouverez le programme des festivités dans notre faire-part. Merci de nous confirmer votre présence dès que possible via le lien ci-dessous 👇🏼\n\n' + url + '\n\nEden & Ilan 🤍' + (window.localPreview ? '\n\n[Aperçu local : ce lien fonctionne uniquement dans ce navigateur sur cet ordinateur.]' : '');
     }
     function unanswered(guest) {
         return Object.keys(labels).filter(function (name) { return guest[name] && !(guest.answers && guest.answers[name]); });

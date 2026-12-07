@@ -223,7 +223,7 @@ for (const family of ['dahan','chiche']) {
         expect(row[headers.indexOf('Max personnes')]).toBe(4);
         for(const col of ['Mairie','Houppa','Shabbat','Soirée']) expect(row[headers.indexOf(col)]).toBe('oui');
         const whatsapp=new URL(await page.locator('#whatsapp-link').getAttribute('href')).searchParams.get('text');
-        expect(whatsapp).toContain('le jeudi 18 février 2027 à Paris');expect(whatsapp).toMatch(/^Chère famille, chers amis,/);expect(whatsapp.split(url.origin)[0]).not.toContain(guestName);
+        expect(whatsapp).toContain('le jeudi 18 février 2027 à Paris');expect(whatsapp).toContain('Cher Test Complet '+family[0].toUpperCase()+family.slice(1)+',');
         await page.goto('/?'+url.searchParams.toString());await expect(page.locator('body')).toHaveClass(/invitation-ready/);
         await page.locator('#btn_skip').click();
         for(const event of ['mairie','houppa','soiree','shabbat']) await expect(page.locator('#'+event+'-personnes option')).toHaveCount(4);
@@ -266,13 +266,13 @@ for (const family of ['dahan','chiche']) {
 }
 
 for (const family of ['dahan','chiche']) {
-    test(`generic WhatsApp message uses mairie date only for mairie-only invitations in ${family}`, async ({page})=>{
+    test(`personal WhatsApp message uses mairie date only for mairie-only invitations in ${family}`, async ({page})=>{
         await page.goto('/admin'+family+'/?preview=1');
         await page.locator('#guest-name').fill('Nom qui ne doit pas apparaître');
         await page.locator('#mairie').check();await page.locator('#houppa').uncheck();await page.locator('#soiree').uncheck();
         await page.locator('#create-button').click();await expect(page.locator('#result')).toBeVisible();
         const url=await page.locator('#invite-url').inputValue();
-        const expected='Chère famille, chers amis,\n\nC’est le cœur rempli de joie et de gratitude envers Hachem que nous vous annonçons notre mariage, qui aura lieu בע״ה le jeudi 11 février 2027 à Paris 💍\n\nVous trouverez le programme des festivités dans notre faire-part. Merci de nous confirmer votre présence dès que possible via le lien ci-dessous 👇🏼\n\n'+url+'\n\nEden & Ilan 🤍';
+        const expected='Cher Nom Qui Ne Doit Pas Apparaître,\n\nC’est le cœur rempli de joie et de gratitude envers Hachem que nous vous annonçons notre mariage, qui aura lieu בע״ה le jeudi 11 février 2027 à Paris 💍\n\nVous trouverez le programme des festivités dans notre faire-part. Merci de nous confirmer votre présence dès que possible via le lien ci-dessous 👇🏼\n\n'+url+'\n\nEden & Ilan 🤍';
         expect(await page.locator('#whatsapp-message').inputValue()).toBe(expected+'\n\n[Aperçu local : ce lien fonctionne uniquement dans ce navigateur sur cet ordinateur.]');
         expect(new URL(await page.locator('#whatsapp-link').getAttribute('href')).searchParams.get('text')).toContain(expected);
         await page.locator('#houppa').check();await page.locator('#create-button').click();await expect(page.locator('#result')).toBeVisible();
