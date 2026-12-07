@@ -3,6 +3,28 @@
     'use strict';
     var eventNames = ['mairie', 'houppa', 'shabbat', 'soiree'];
     var status = document.getElementById('invitation-status');
+    window.lockInvitationResponse = function (message) {
+        if (window.currentInvitation) window.currentInvitation.responded = true;
+        var form = document.getElementById('rsvp-form');
+        form.hidden = true;
+        form.querySelectorAll('input,select,textarea,button').forEach(function(input) { input.disabled = true; });
+        var feedback = document.getElementById('confirm-msg');
+        feedback.textContent = message || 'Votre réponse est déjà enregistrée. Pour toute modification, contactez Eden et Ilan.';
+        feedback.classList.add('show');
+        var labels = {mairie:'Mairie & after-mairie',houppa:'Houppa',soiree:'Soirée',shabbat:'Chabbat'};
+        var recap = document.getElementById('recap-events'); recap.replaceChildren();
+        var invitation = window.currentInvitation;
+        if (invitation) Object.keys(labels).forEach(function(name) {
+            if (!invitation.events[name]) return;
+            var answer = invitation.response && invitation.response.events && invitation.response.events[name];
+            var row = document.createElement('div'); row.className = 'recap-event';
+            var title = document.createElement('dt'); title.textContent = labels[name];
+            var value = document.createElement('dd');
+            value.textContent = !answer ? 'Réponse enregistrée' : answer.presence === 'non' ? 'Absent(e)' : answer.personnes + (answer.personnes === 1 ? ' personne' : ' personnes');
+            row.append(title,value); recap.appendChild(row);
+        });
+        document.getElementById('response-recap').hidden = false;
+    };
     var params = new URLSearchParams(window.location.search);
     var inviteId = (params.get('invite') || params.get('id') || '').trim().toLowerCase();
 
@@ -89,7 +111,8 @@
                 recipient.hidden = false;
             });
             document.getElementById('envelope-addressee').hidden = false;
-            window.currentInvitation = { id: inviteId, events: events };
+            window.currentInvitation = { id: inviteId, events: events, responded: guest.responded === true, response: guest.response || null };
+            if (guest.responded === true) window.lockInvitationResponse();
             status.hidden = hasEvents;
             if (!hasEvents) status.textContent = 'Bonjour ' + guest.nom + '. Aucun événement n’est associé à votre invitation pour le moment. Contactez Eden ou Ilan.';
             document.body.classList.add('invitation-ready');

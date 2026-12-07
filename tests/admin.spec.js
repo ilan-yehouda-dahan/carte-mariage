@@ -100,13 +100,13 @@ test('live separation, creation, WhatsApp, RSVP, latest counts and CSV end to en
     await login(page,'dahan');
     const houppa = page.locator('#totals tr').filter({hasText:'Houppa'});
     await expect(houppa.locator('td')).toHaveText(['Houppa','2','2','0','0']);
-    // Une réponse corrigée crée de l'historique, sans doubler les effectifs.
-    expect(api.post({invite:id,requestId:'00000000-0000-4000-8000-000000000001',events:{mairie:{presence:'non'},houppa:{presence:'oui',personnes:1}},message:''}).ok).toBe(true);
+    // Un nouvel envoi est refusé et ne change pas les effectifs.
+    expect(api.post({invite:id,requestId:'00000000-0000-4000-8000-000000000001',events:{mairie:{presence:'non'},houppa:{presence:'oui',personnes:1}},message:''}).error).toBe('already_answered');
     await page.locator('#refresh').click();
-    await expect(houppa.locator('td')).toHaveText(['Houppa','2','1','0','0']);
+    await expect(houppa.locator('td')).toHaveText(['Houppa','2','2','0','0']);
     const downloadPromise = page.waitForEvent('download'); await page.locator('#export').click();
     const download = await downloadPromise; expect(download.suggestedFilename()).toBe('effectifs-dahan.csv');
-    expect(await fs.readFile(await download.path(),'utf8')).toContain('"Houppa";"2";"1";"0";"0"');
+    expect(await fs.readFile(await download.path(),'utf8')).toContain('"Houppa";"2";"2";"0";"0"');
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('a'.repeat(40));
     await page.locator('#logout').click(); await expect(page.locator('#private-space')).toBeHidden(); await expect(page.locator('#guest-list')).toBeEmpty(); expect(new URL(page.url()).hash).toBe('');
     await login(page,'chiche');
@@ -243,13 +243,16 @@ for (const family of ['dahan','chiche']) {
         const requestCount=responses.length;
         expect(api.post({invite:id,requestId:r[7],events:{mairie:{presence:'oui',personnes:2},houppa:{presence:'oui',personnes:1},soiree:{presence:'oui',personnes:4},shabbat:{presence:'non'}},message:'Mazal tov — '+family}).ok).toBe(true);
         expect(responses).toHaveLength(requestCount);
-        await page.locator('#soiree-personnes').selectOption('3');
-        await page.locator('.submit-btn').click();await expect(page.locator('#confirm-msg')).toContainText('bien été enregistrée');
-        expect(responses).toHaveLength(3);
+        await expect(page.locator('#rsvp-form')).toBeHidden();
+        await expect(page.locator('#response-recap')).toContainText('4 personnes');
+        await page.reload();await expect(page.locator('body')).toHaveClass(/invitation-ready/);await page.locator('#btn_skip').click();
+        await expect(page.locator('#rsvp-form')).toBeHidden();await expect(page.locator('#response-recap')).toContainText('4 personnes');
+        expect(api.post({invite:id,requestId:'00000000-0000-4000-8000-000000000096',events:{mairie:{presence:'non'},houppa:{presence:'non'},soiree:{presence:'non'},shabbat:{presence:'non'}},message:''}).error).toBe('already_answered');
+        expect(responses).toHaveLength(2);
         const forged={invite:id,requestId:'00000000-0000-4000-8000-000000000091',events:{mairie:{presence:'non'},houppa:{presence:'non'},shabbat:{presence:'non'},soiree:{presence:'oui',personnes:99}},message:''};
-        expect(api.post(forged).error).toBe('invalid_counts');expect(responses).toHaveLength(3);
+        expect(api.post(forged).error).toBe('invalid_counts');expect(responses).toHaveLength(2);
         await login(page,family);
-        for(const [event,count,absent] of [['Mairie','2','0'],['Houppa','1','0'],['Soirée','3','0'],['Chabbat','0','1']]) {
+        for(const [event,count,absent] of [['Mairie','2','0'],['Houppa','1','0'],['Soirée','4','0'],['Chabbat','0','1']]) {
             await expect(page.locator('#totals tr').filter({hasText:event}).locator('td')).toHaveText([event,'4',count,'0',absent]);
         }
         await expect(page.locator('#guest-list')).toContainText(guestName);
@@ -258,7 +261,7 @@ for (const family of ['dahan','chiche']) {
         const download=await downloadPromise;
         expect(download.suggestedFilename()).toBe('effectifs-'+family+'.csv');
         const csv=await fs.readFile(await download.path(),'utf8');
-        expect(csv).toContain('"Soirée";"4";"3";"0";"0"');expect(csv).toContain('"Houppa";"4";"1";"0";"0"');
+        expect(csv).toContain('"Soirée";"4";"4";"0";"0"');expect(csv).toContain('"Houppa";"4";"1";"0";"0"');
         const other=family==='dahan'?'chiche':'dahan';await login(page,other);
         await expect(page.locator('#guest-list')).not.toContainText(guestName);
         for(const cells of await page.locator('#totals tr').all()) expect(await cells.locator('td').allTextContents()).toEqual([expect.any(String),'0','0','0','0']);
@@ -295,4 +298,28 @@ test('delete removes only an unanswered invitation from Sheets-backed management
  await expect(page.locator('#totals tr').filter({hasText:'Houppa'}).locator('td')).toHaveText(['Houppa','0','0','0','0']);
  expect(api.get({id:'elie-chicha'}).error).toBe('not_found');
  await login(page,'chiche');await expect(page.locator('#guest-list tr')).toHaveCount(1);
+});
+
+test('response recap persists across devices and a second already-open tab cannot resubmit',async({page,context,browser})=>{
+ const api=backend();await wire(context,api);
+ const stale=await context.newPage();
+ for(const tab of [page,stale]){await tab.goto('/?invite=elie-chicha');await expect(tab.locator('body')).toHaveClass(/invitation-ready/);await tab.locator('#btn_skip').click();}
+ await page.locator('#houppa-personnes').selectOption('2');await page.locator('#soiree-personnes').selectOption('1');
+ await page.locator('.submit-btn').click();await expect(page.locator('#confirm-msg')).toContainText('bien été enregistrée');
+ await expect(page.locator('#rsvp-form')).toBeHidden();
+ await expect(page.locator('.recap-event').filter({hasText:'Houppa'})).toContainText('2 personnes');
+ await expect(page.locator('.recap-event').filter({hasText:'Soirée'})).toContainText('1 personne');
+ const before=JSON.stringify(api.tables);
+ await stale.locator('#houppa-personnes').selectOption('3');await stale.locator('.submit-btn').click();
+ await expect(stale.locator('#confirm-msg')).toContainText('déjà enregistrée');await expect(stale.locator('#rsvp-form')).toBeHidden();
+ await expect(stale.locator('.recap-event').filter({hasText:'Houppa'})).toContainText('2 personnes');
+ expect(JSON.stringify(api.tables)).toBe(before);
+ const otherDevice=await browser.newContext();
+ try{
+  await wire(otherDevice,api);const tab=await otherDevice.newPage();await tab.goto('http://127.0.0.1:8765/?invite=elie-chicha');
+  await expect(tab.locator('body')).toHaveClass(/invitation-ready/);await tab.locator('#btn_skip').click();
+  await expect(tab.locator('#rsvp-form')).toBeHidden();await expect(tab.locator('#response-recap')).toBeVisible();
+  await expect(tab.locator('.recap-event').filter({hasText:'Houppa'})).toContainText('2 personnes');
+  expect(JSON.stringify(api.tables)).toBe(before);
+ }finally{await otherDevice.close();}
 });

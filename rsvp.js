@@ -29,12 +29,17 @@
         button.textContent = 'Enregistrement en cours…';
         try {
             await window.sheetApi.submit(data);
-            feedback.textContent = 'Merci ! Votre réponse a bien été enregistrée.';
-        } catch (_) {
-            feedback.textContent = 'Nous ne pouvons pas confirmer l’enregistrement de votre réponse. Réessayez sans modifier les champs, ou contactez Eden ou Ilan.';
+            window.currentInvitation.response = {events:answers};
+            window.lockInvitationResponse('Merci ! Votre réponse a bien été enregistrée. Pour toute modification, contactez Eden et Ilan.');
+        } catch (error) {
+            if (error.message === 'already_answered') {
+                try { var saved = await window.sheetApi.guest(invitation.id); window.currentInvitation.response = saved.response; } catch (_) {}
+                window.lockInvitationResponse();
+            }
+            else feedback.textContent = 'Nous ne pouvons pas confirmer l’enregistrement de votre réponse. Réessayez sans modifier les champs, ou contactez Eden ou Ilan.';
         } finally {
             // Conserver les réponses, y compris si la réception est incertaine.
-            button.disabled = false;
+            button.disabled = !!(window.currentInvitation && window.currentInvitation.responded);
             button.textContent = 'Confirmer ma présence';
             feedback.classList.add('show');
             feedback.scrollIntoView({ behavior: 'smooth', block: 'center' });

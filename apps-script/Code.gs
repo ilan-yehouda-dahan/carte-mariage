@@ -79,15 +79,57 @@ function receipt_(sheet, id, requestId) {
   });
 }
 
+// Lecture seulement : ne modifier ni les réponses existantes ni leur historique.
+function hasAnswered_(sheet, id, name) {
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  var rows = sheet.getDataRange().getValues(), headers = rows[0];
+  var idCol = headers.indexOf('ID invité'), nameCol = headers.indexOf('Nom');
+  if (nameCol < 0) throw new Error('invalid_response_headers');
+  function canonical(value) { return normalize_(value).replace(/^'/, ''); }
+  return rows.slice(1).some(function(row) {
+    var responseId = idCol < 0 ? '' : normalize_(row[idCol]);
+    return responseId ? responseId === id : canonical(row[nameCol]) === canonical(name);
+  });
+}
+
+function savedResponse_(sheet, guest) {
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  var rows = sheet.getDataRange().getValues(), headers = rows[0];
+  var idCol = headers.indexOf('ID invité'), nameCol = headers.indexOf('Nom');
+  if (nameCol < 0) throw new Error('invalid_response_headers');
+  var matches = rows.slice(1).filter(function(row) {
+    var responseId = idCol < 0 ? '' : normalize_(row[idCol]);
+    return responseId ? responseId === guest.id : normalize_(row[nameCol]).replace(/^'/,'') === normalize_(guest.nom).replace(/^'/,'');
+  });
+  if (!matches.length) return null;
+  var latest = matches[0];
+  matches.slice(1).forEach(function(row) {
+    var a = new Date(latest[0]).getTime(), b = new Date(row[0]).getTime();
+    if (!isFinite(a) || (isFinite(b) && b >= a)) latest = row;
+  });
+  var events = {};
+  EVENTS.forEach(function(name,index) {
+    if (!guest[name]) return;
+    var col = name === 'soiree' ? headers.indexOf('Soirée') : index + 2;
+    var raw = col < 0 ? '' : latest[col];
+    if (name === 'soiree' && !raw) raw = latest[3];
+    events[name] = parseAnswer_(raw);
+  });
+  return {events:events};
+}
+
 // Lecture uniquement : aucun enregistrement n'est déclenché par un lien GET/JSONP.
 function doGet(e) {
   var params = (e && e.parameter) || {};
   try {
     var id = normalize_(params.id);
     var guest = guest_(id);
+    var responseSheet = spreadsheet_().getSheetByName('Réponses');
+    guest.response = savedResponse_(responseSheet, guest);
+    guest.responded = guest.response !== null;
     if (params.action === 'status') {
       if (!validRequest_(params.requestId)) throw new Error('invalid_request_id');
-      return output_({ ok: true, saved: receipt_(spreadsheet_().getSheetByName('Réponses'), id, params.requestId), requestId: params.requestId }, params.callback);
+      return output_({ ok: true, saved: receipt_(spreadsheet_().getSheetByName('Réponses'), id, params.requestId), requestId: params.requestId, answered: guest.responded }, params.callback);
     }
     if (params.action && params.action !== 'guest') throw new Error('invalid_action');
     return output_(guest, params.callback);
@@ -138,7 +180,12 @@ function doPost(e) {
     locked = true;
     guest_(id); // Revérifier sous verrou : l’invitation peut avoir été supprimée pendant l’envoi.
     var book = spreadsheet_();
-    var sheet = book.getSheetByName('Réponses') || book.insertSheet('Réponses');
+    var sheet = book.getSheetByName('Réponses');
+    // Même requête réessayée : confirmer son reçu, sans ajouter une ligne.
+    if (receipt_(sheet,id,payload.requestId)) return output_({ok:true,saved:true,requestId:payload.requestId});
+    // Sous le même verrou que l’écriture : deux appareils ne peuvent pas répondre deux fois.
+    if (hasAnswered_(sheet,id,guest.nom)) throw new Error('already_answered');
+    sheet = sheet || book.insertSheet('Réponses');
     if (!sheet.getLastRow()) sheet.appendRow(RESPONSE_HEADERS);
     else {
       var headers = sheet.getRange(1, 1, 1, 8).getValues()[0];

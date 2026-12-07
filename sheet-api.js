@@ -135,6 +135,7 @@
                 if (attempt) await new Promise(function (resolve) { setTimeout(resolve, 1500); });
                 var status = await read({ action: 'status', id: payload.invite, requestId: payload.requestId });
                 if (status && status.ok === true && status.saved === true && status.requestId === payload.requestId) return;
+                if (status && status.answered === true) throw new Error('already_answered');
             }
             throw new Error('unconfirmed');
         }

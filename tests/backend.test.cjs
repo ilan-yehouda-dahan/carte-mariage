@@ -130,14 +130,15 @@ test('latest reply only counts, absences and pending separated per family and ev
     assert.equal(api.post(answer()).ok,true);
     const newer=answer();newer.requestId='00000000-0000-4000-8000-000000000002';
     newer.events.houppa={presence:'oui',adultes:1,enfants:0};
-    assert.equal(api.post(newer).ok,true);
+    // Historique déjà présent avant le verrouillage : il reste intact et comptabilisé.
+    const historic=api.tables['Réponses'][1].slice();historic[0]=new Date(Date.now()+1000);historic[3]='Houppa : Oui (1 personne(s))';historic[7]=newer.requestId;api.tables['Réponses'].push(historic);
     let report=api.post(auth('dahan'));
     assert.equal(report.totals.houppa.people,1);
     assert.equal(report.totals.houppa.invited,3);
     assert.equal(report.totals.houppa.pending,0);
     assert.equal(api.post(auth('chiche')).totals.houppa.people,0);
     const absent=answer();absent.requestId='00000000-0000-4000-8000-000000000003';absent.events.houppa={presence:'non'};
-    assert.equal(api.post(absent).ok,true);
+    const declined=api.tables['Réponses'][2].slice();declined[0]=new Date(Date.now()+2000);declined[3]='Houppa : Non';declined[7]=absent.requestId;api.tables['Réponses'].push(declined);
     report=api.post(auth('dahan'));
     assert.equal(report.totals.houppa.people,0);
     assert.equal(report.totals.houppa.declined,1);
@@ -174,7 +175,7 @@ test('private POST reply targets approved origin, escapes script markup and incl
 
 test('sorted response rows still use the latest timestamp', () => {
     const api=backend();api.post(answer());
-    const next=answer();next.requestId='00000000-0000-4000-8000-000000000004';next.events.houppa={presence:'non'};api.post(next);
+    const historic=api.tables['Réponses'][1].slice();historic[3]='Houppa : Non';historic[7]='00000000-0000-4000-8000-000000000004';api.tables['Réponses'].push(historic);
     api.tables['Réponses'][1][0]=new Date('2026-10-14T10:00:00Z');
     api.tables['Réponses'][2][0]=new Date('2026-10-15T10:00:00Z');
     const rows=api.tables['Réponses'];[rows[1],rows[2]]=[rows[2],rows[1]];
@@ -262,5 +263,24 @@ test('deletion refuses any answer including decline, partial and legacy names',(
   else api.tables['Réponses']=[['Date','Nom','Mairie','Houppa','Shabbat','Message','ID invité','ID envoi'],[new Date(),'=Nom','','','','',variant==='legacy'?'':'elie-chicha','']];
   assert.equal(api.post({action:'delete',family:'dahan',adminKey:'a'.repeat(40),id:'elie-chicha'}).error,'already_answered');
   assert.equal(api.get({id:'elie-chicha'}).houppa,true);
+ }
+});
+
+
+test('one response per invitation: repeat receipt succeeds but a different request cannot change any data',()=>{
+ const api=backend();assert.equal(api.post(answer()).ok,true);
+ const before=JSON.stringify(api.tables);
+ const another={...answer(),requestId:'00000000-0000-4000-8000-000000000098',events:{houppa:{presence:'non'},soiree:{presence:'non'}}};
+ assert.equal(api.post(another).error,'already_answered');assert.equal(JSON.stringify(api.tables),before);
+ assert.equal(api.post(answer()).saved,true);assert.equal(JSON.stringify(api.tables),before);
+ const guest=api.get({id:'elie-chicha'});assert.equal(guest.responded,true);assert.equal(guest.response.events.houppa.personnes,3);
+ const status=api.get({action:'status',id:'elie-chicha',requestId:another.requestId});assert.equal(status.saved,false);assert.equal(status.answered,true);
+});
+test('existing tracked and legacy responses lock the invitation without changing history',()=>{
+ for(const legacy of [false,true]){
+  const api=backend();api.tables['Réponses']=[['Date','Nom','Mairie','Houppa','Shabbat','Message','ID invité','ID envoi'],[new Date('2026-10-01'),'=Nom','Masqué','Houppa : Oui (2 personne(s))','Masqué','ancien message',legacy?'':'elie-chicha','old-request']];
+  const before=JSON.stringify(api.tables);
+  assert.equal(api.get({id:'elie-chicha'}).response.events.houppa.personnes,2);
+  assert.equal(api.post(answer()).error,'already_answered');assert.equal(JSON.stringify(api.tables),before);
  }
 });

@@ -223,3 +223,18 @@ L’invitation est désactivée par `Supprimée = oui` dans l’onglet `Invités
 disparaît de la gestion et des effectifs, et son lien ne permet plus de répondre.
 La ligne reste conservée. Pour restaurer une suppression accidentelle, effacer
 la valeur de la colonne `Supprimée`, puis actualiser l’espace famille.
+
+## Réponse unique et récapitulatif persistant
+
+Une invitation ayant déjà une réponse ne peut plus être envoyée à nouveau. Le
+contrôle est effectué sous verrou côté serveur, y compris si deux onglets ou deux
+téléphones sont ouverts. Réessayer le même identifiant d’envoi confirme seulement
+son reçu sans créer de doublon. Le site remplace le formulaire par le récapitulatif
+et le recharge depuis Google Sheets à chaque ouverture du lien.
+
+Les réponses déjà présentes ne sont ni supprimées ni réécrites. Si un historique
+comporte plusieurs réponses, le récapitulatif et les effectifs gardent la plus
+récente. Les anciennes réponses sans ID sont reconnues par leur nom exact
+(normalisé), par précaution. Les anciens formats non interprétables restent
+verrouillés avec la mention « Réponse enregistrée » sans inventer d’effectifs.
+Pour une correction, l’invité doit contacter Eden et Ilan.
