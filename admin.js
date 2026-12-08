@@ -42,10 +42,18 @@
     function td(row, text) { var cell = document.createElement('td'); cell.textContent = String(text); row.appendChild(cell); return cell; }
     function render(data) {
         snapshot = data;
+        // Prévision : les réponses remplacent la capacité initiale, événement par événement.
+        Object.keys(labels).forEach(function (name) {
+            data.totals[name].expected = data.guests.reduce(function (sum, guest) {
+                if (!guest[name]) return sum;
+                var answer = guest.answers && guest.answers[name];
+                return sum + (!answer ? guest.maxPersonnes : answer.presence === 'non' ? 0 : answer.personnes);
+            }, 0);
+        });
         var totals = document.getElementById('totals'); totals.replaceChildren();
         Object.keys(labels).forEach(function (name) {
             var total = data.totals[name]; var row = document.createElement('tr');
-            [labels[name], total.invited, total.people, total.pending, total.declined].forEach(function (text) { td(row, text); }); totals.appendChild(row);
+            [labels[name], total.expected, total.people, total.pending, total.declined].forEach(function (text) { td(row, text); }); totals.appendChild(row);
         });
         renderGuests();
         document.getElementById('legacy-notice').hidden = !data.legacyResponses;
@@ -191,8 +199,8 @@
     });
     document.getElementById('export').addEventListener('click', function () {
         if (!snapshot) { document.getElementById('dashboard-status').textContent = 'Actualisez les données avant de les exporter.'; return; }
-        var rows = [['Événement', 'Personnes invitées', 'Personnes confirmées', 'Foyers sans réponse', 'Foyers absents']];
-        Object.keys(labels).forEach(function (name) { var t = snapshot.totals[name]; rows.push([labels[name], t.invited, t.people, t.pending, t.declined]); });
+        var rows = [['Événement', 'Personnes prévues', 'Personnes confirmées', 'Foyers sans réponse', 'Foyers absents']];
+        Object.keys(labels).forEach(function (name) { var t = snapshot.totals[name]; rows.push([labels[name], t.expected, t.people, t.pending, t.declined]); });
         var csv = '\uFEFF' + rows.map(function (row) { return row.map(function (value) { return '"' + String(value).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n');
         var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); var link = document.createElement('a'); link.href = url; link.download = 'effectifs-' + family + '.csv'; link.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     });

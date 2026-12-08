@@ -200,7 +200,7 @@ for (const width of [390, 1280]) {
         await page.locator('#houppa-personnes').selectOption('1');await page.locator('#soiree-personnes').selectOption('3');
         await page.locator('.submit-btn').click();await expect(page.locator('#confirm-msg')).toContainText('bien été enregistrée');
         await login(page,'dahan');
-        await expect(page.locator('#totals tr').filter({hasText:'Houppa'}).locator('td')).toHaveText(['Houppa','3','1','0','0']);
+        await expect(page.locator('#totals tr').filter({hasText:'Houppa'}).locator('td')).toHaveText(['Houppa','1','1','0','0']);
         await expect(page.locator('#totals tr').filter({hasText:'Soirée'}).locator('td')).toHaveText(['Soirée','5','5','0','0']);
     });
 }
@@ -253,7 +253,7 @@ for (const family of ['dahan','chiche']) {
         expect(api.post(forged).error).toBe('invalid_counts');expect(responses).toHaveLength(2);
         await login(page,family);
         for(const [event,count,absent] of [['Mairie','2','0'],['Houppa','1','0'],['Soirée','4','0'],['Chabbat','0','1']]) {
-            await expect(page.locator('#totals tr').filter({hasText:event}).locator('td')).toHaveText([event,'4',count,'0',absent]);
+            await expect(page.locator('#totals tr').filter({hasText:event}).locator('td')).toHaveText([event,count,count,'0',absent]);
         }
         await expect(page.locator('#guest-list')).toContainText(guestName);
         await expect(page.getByRole('button',{name:'Préparer une relance'})).toHaveCount(0);
@@ -261,7 +261,7 @@ for (const family of ['dahan','chiche']) {
         const download=await downloadPromise;
         expect(download.suggestedFilename()).toBe('effectifs-'+family+'.csv');
         const csv=await fs.readFile(await download.path(),'utf8');
-        expect(csv).toContain('"Soirée";"4";"4";"0";"0"');expect(csv).toContain('"Houppa";"4";"1";"0";"0"');
+        expect(csv).toContain('"Soirée";"4";"4";"0";"0"');expect(csv).toContain('"Houppa";"1";"1";"0";"0"');
         const other=family==='dahan'?'chiche':'dahan';await login(page,other);
         await expect(page.locator('#guest-list')).not.toContainText(guestName);
         for(const cells of await page.locator('#totals tr').all()) expect(await cells.locator('td').allTextContents()).toEqual([expect.any(String),'0','0','0','0']);
@@ -316,10 +316,34 @@ test('response recap persists across devices and a second already-open tab canno
  expect(JSON.stringify(api.tables)).toBe(before);
  const otherDevice=await browser.newContext();
  try{
-  await wire(otherDevice,api);const tab=await otherDevice.newPage();await tab.goto('http://127.0.0.1:8765/?invite=elie-chicha');
+  await wire(otherDevice,api);const tab=await otherDevice.newPage();await tab.goto(new URL('/?invite=elie-chicha',page.url()).href);
   await expect(tab.locator('body')).toHaveClass(/invitation-ready/);await tab.locator('#btn_skip').click();
   await expect(tab.locator('#rsvp-form')).toBeHidden();await expect(tab.locator('#response-recap')).toBeVisible();
   await expect(tab.locator('.recap-event').filter({hasText:'Houppa'})).toContainText('2 personnes');
   expect(JSON.stringify(api.tables)).toBe(before);
  }finally{await otherDevice.close();}
+});
+
+for (const family of ['dahan','chiche']) test(`forecast replaces capacity with actual replies for ${family} without changing Sheets`, async ({page,context}) => {
+    const api=backend();
+    api.tables['Invités']=[['ID','Nom','Mairie','Houppa','Shabbat','Max adultes','Max enfants','Famille','Soirée'],
+        ['pending','En attente','oui','oui','oui',5,0,family,'oui'],
+        ['partial','Famille de cinq','oui','oui','oui',5,0,family,'oui'],
+        ['absent','Absents','oui','oui','oui',5,0,family,'oui'],
+        ['other','Autre famille','oui','oui','oui',50,0,family==='dahan'?'chiche':'dahan','oui']];
+    expect(api.post({invite:'partial',requestId:'00000000-0000-4000-8000-000000000071',events:{mairie:{presence:'non'},houppa:{presence:'oui',personnes:1},soiree:{presence:'oui',personnes:2},shabbat:{presence:'oui',personnes:5}},message:''}).ok).toBe(true);
+    expect(api.post({invite:'absent',requestId:'00000000-0000-4000-8000-000000000072',events:{mairie:{presence:'non'},houppa:{presence:'non'},soiree:{presence:'non'},shabbat:{presence:'non'}},message:''}).ok).toBe(true);
+    const before=JSON.stringify(api.tables);
+    await wire(context,api);await login(page,family);
+    for (const [event,expected,confirmed,declined] of [['Mairie','5','0','2'],['Houppa','6','1','1'],['Soirée','7','2','1'],['Chabbat','10','5','1']]) {
+        await expect(page.locator('#totals tr').filter({hasText:event}).locator('td')).toHaveText([event,expected,confirmed,'1',declined]);
+    }
+    await page.locator('#guest-search').fill('Famille de cinq');
+    await expect(page.locator('#totals tr').filter({hasText:'Houppa'}).locator('td')).toHaveText(['Houppa','6','1','1','1']);
+    const downloading=page.waitForEvent('download');await page.locator('#export').click();
+    const csv=await fs.readFile(await (await downloading).path(),'utf8');
+    expect(csv).toContain('"Personnes prévues"');expect(csv).toContain('"Houppa";"6";"1";"1";"1"');
+    await page.locator('#refresh').click();
+    await expect(page.locator('#totals tr').filter({hasText:'Houppa'}).locator('td')).toHaveText(['Houppa','6','1','1','1']);
+    expect(JSON.stringify(api.tables)).toBe(before);
 });

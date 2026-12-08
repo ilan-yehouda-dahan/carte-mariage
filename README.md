@@ -238,3 +238,7 @@ récente. Les anciennes réponses sans ID sont reconnues par leur nom exact
 (normalisé), par précaution. Les anciens formats non interprétables restent
 verrouillés avec la mention « Réponse enregistrée » sans inventer d’effectifs.
 Pour une correction, l’invité doit contacter Eden et Ilan.
+
+### Effectifs prévus dans les espaces famille
+
+La colonne « Personnes prévues » et le CSV traiteur additionnent, pour chaque événement, le nombre confirmé par les foyers ayant répondu oui et la capacité maximale des invitations encore sans réponse. Une réponse non compte pour zéro. Exemple : un foyer invité à cinq qui confirme une personne compte pour une personne prévue. Le calcul utilise les invités complets de la famille, indépendamment des filtres de recherche, et ne modifie aucune donnée Sheets. La capacité initiale reste conservée dans les données et le total API `invited` ; la prévision affichée est calculée dans `admin.js`.

@@ -6,7 +6,7 @@ for (const engine of ['chromium', 'webkit']) {
             const browser = await (engine === 'webkit' ? webkit : chromium).launch(engine === 'chromium' ? {channel:'chrome'} : {channel:undefined});
             try {
                 const page = await browser.newPage({viewport:{width,height:844}});
-                await page.goto('http://127.0.0.1:8765/?preview=1&invite=gabriel-arzoin');
+                await page.goto(new URL('/?preview=1&invite=gabriel-arzoin', test.info().project.use.baseURL).href);
                 await expect(page.locator('body')).toHaveClass(/invitation-ready/);
                 await page.locator('#btn_skip').click();
                 await expect(page.locator('#envelope-screen')).toBeHidden();
